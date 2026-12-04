@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>تشخیص جملات متشابه</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --gold:#ffb703;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;margin:0;background:#041d3a;font-family:Vazirmatn,Tahoma,sans-serif;color:#fff;overflow:hidden}
+#app{
+  position:relative;max-width:480px;height:100%;margin:0 auto;overflow:hidden;direction:ltr;
+  display:flex;flex-direction:column;
+  background:linear-gradient(#0e7bbd,#0a4a7c 40%,#06305a 75%,#041d3a)
+}
+#hud{
+  height:58px;flex:none;display:flex;align-items:center;justify-content:space-between;
+  padding:0 10px;background:repeating-linear-gradient(90deg,#e04848 0 38px,#f3f3f3 38px 76px);
+  box-shadow:0 4px 0 rgba(0,0,0,.25);position:relative;z-index:5
+}
+#hud>*{background:rgba(120,30,10,.78);border-radius:20px;padding:3px 10px;font-weight:900;font-size:15px;border:2px solid #ffb703}
+#score{font-size:20px;min-width:96px;text-align:center}
+.ib{cursor:pointer;font-size:16px;padding:3px 9px!important}
+#prog{height:14px;margin:8px 14px 0;background:rgba(0,0,0,.35);border-radius:9px;overflow:hidden;border:2px solid #ffb703;flex:none}
+#progf{height:100%;width:0;background:linear-gradient(#ffd166,#f08c00);transition:width .4s}
+#info{flex:none;display:flex;justify-content:space-between;padding:2px 16px;font-size:12px;opacity:.9}
+#shelf{
+  position:relative;flex:none;height:196px;overflow:hidden;margin-top:2px;
+  background:linear-gradient(transparent 60%,#a0622d 60%,#7b4520)
+}
+#shelf:after{content:"";position:absolute;left:0;right:0;bottom:0;height:14px;background:#c98a4b;border-top:3px solid #e6b073}
+.tank{position:absolute;left:0;top:4px;width:104px;height:180px;cursor:pointer}
+.bowl{position:relative;width:100px;height:96px;margin:0 2px}
+
+/* ========== تنگ شیشه‌ای کریستالی (نورپردازی سه‌بعدی کامل) ========== */
+.wc{
+  position:absolute;inset:0;
+  clip-path:path('M27 10Q50 5 73 10L74 16Q97 30 97 57Q97 91 50 92Q3 91 3 57Q3 30 26 16Z');
+  background:
+    /* Key Light — هایلایت اصلی بالا-چپ */
+    radial-gradient(ellipse 105% 68% at 20% 10%, rgba(255,255,255,1) 0%, rgba(255,255,255,.78) 18%, rgba(255,255,255,.3) 38%, transparent 58%),
+    /* Fill Light — هایلایت راست هماهنگ */
+    radial-gradient(ellipse 65% 50% at 84% 24%, rgba(245,252,255,.95) 0%, rgba(210,245,255,.5) 30%, transparent 55%),
+    /* Specular نقطه روی لبه */
+    radial-gradient(circle 6% at 28% 6%, rgba(255,255,255,1) 0%, transparent 70%),
+    /* Fresnel — لبه روشن‌تر (اثر فرنل) */
+    radial-gradient(ellipse 95% 90% at 50% 48%, transparent 45%, rgba(255,255,255,.22) 72%, rgba(220,245,255,.35) 100%),
+    /* انعکاس محیط خیلی ظریف */
+    linear-gradient(145deg,
+      rgba(255,255,255,.12) 0%,
+      transparent 18%,
+      rgba(180,230,255,.08) 35%,
+      transparent 55%,
+      rgba(140,210,255,.06) 75%,
+      transparent 100%),
+    /* درخشش پایین */
+    radial-gradient(ellipse 80% 38% at 50% 92%, rgba(190,235,255,.4) 0%, transparent 65%),
+    /* بدنه شیشه فوق‌شفاف */
+    linear-gradient(158deg,
+      rgba(255,255,255,.3) 0%,
+      rgba(230,248,255,.14) 20%,
+      rgba(170,225,255,.07) 45%,
+      rgba(90,170,225,.1) 72%,
+      rgba(45,110,185,.14) 100%);
+  box-shadow:
+    /* عمق داخلی قوی */
+    inset 0 0 50px rgba(255,255,255,.55),
+    inset 12px 14px 30px rgba(255,255,255,.45),
+    inset -14px -12px 32px rgba(0,40,85,.22),
+    inset 0 -18px 36px rgba(0,20,55,.25),
+    /* درخشش بیرونی */
+    0 0 26px rgba(180,230,255,.35),
+    /* Contact Shadow واقعی */
+    0 10px 18px rgba(0,20,50,.4),
+    0 4px 8px rgba(0,15,40,.25);
+  backdrop-filter: blur(0.4px) saturate(1.25);
+  -webkit-backdrop-filter: blur(0.4px) saturate(1.25);
+}
+.bowl svg.g{
+  position:absolute;inset:0;width:100%;height:100%;
+  pointer-events:none;
+  filter:drop-shadow(0 4px 8px rgba(0,12,35,.45));
+}
+.water{
+  position:absolute;inset:22% 0 0;
+  background:
+    /* کاوستیک ملایم (لکه‌های نور داخل آب) */
+    radial-gradient(ellipse 40% 25% at 30% 35%, rgba(255,255,255,.28) 0%, transparent 60%),
+    radial-gradient(ellipse 30% 20% at 70% 55%, rgba(200,240,255,.2) 0%, transparent 55%),
+    radial-gradient(ellipse 25% 18% at 45% 70%, rgba(180,230,255,.15) 0%, transparent 50%),
+    /* گرادیان اصلی آب */
+    linear-gradient(180deg,
+      rgba(190,245,255,.32) 0%,
+      rgba(100,205,255,.42) 25%,
+      rgba(50,155,230,.52) 55%,
+      rgba(25,110,190,.62) 100%);
+  border-radius:0 0 46% 46% / 0 0 33% 33%;
+  box-shadow:
+    inset 0 16px 30px rgba(255,255,255,.55),
+    inset 0 -10px 22px rgba(0,30,70,.3),
+    inset 8px 0 16px rgba(255,255,255,.22),
+    inset -5px 0 12px rgba(0,55,110,.12);
+}
+/* سطح آب صیقلی + فرنل */
+.water::before{
+  content:"";
+  position:absolute;left:4%;right:4%;top:-2px;height:10px;
+  background:linear-gradient(90deg,
+    transparent 0%,
+    rgba(255,255,255,.65) 12%,
+    rgba(255,255,255,1) 48%,
+    rgba(255,255,255,.65) 85%,
+    transparent 100%);
+  border-radius:50%;
+  opacity:.95;
+  filter:blur(0.25px);
+}
+.water::after{
+  content:"";
+  position:absolute;left:10%;right:10%;top:6px;height:6px;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+  border-radius:50%;
+  opacity:.6;
+}
+.inside{position:absolute;inset:0}
+.mini{position:absolute;width:44px;height:29px;animation:bob 2s ease-in-out infinite}
+.mini svg,.fish svg{width:100%;height:100%;display:block}
+.plate{
+  margin:6px auto 0;width:100px;height:66px;border-radius:50%;
+  background:#fff;border:4px solid #1d9bf0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  box-shadow:0 3px 6px rgba(0,0,0,.35);color:#0a3a66
+}
+.plate .m{font-size:25px;font-weight:700}
+.plate b{font-size:13px;color:#e07a00}
+.m{direction:ltr;unicode-bidi:isolate;display:inline-block;white-space:nowrap}
+.m i{font-family:"Times New Roman",serif;font-style:italic}
+.m sup{font-size:.6em;line-height:0}
+.tank.hint .bowl,.fish.hint{animation:pulse .5s infinite alternate}
+.tank.bad{animation:shake .4s}
+.tank.done{animation:burst .5s forwards}
+.tank.ok-flash .bowl{animation:okGlow .55s ease-out}
+.fish.ok-flash{animation:fishOk .5s ease-out}
+#field{position:relative;flex:1;overflow:hidden}
+
+/* ========== حباب کریستالی (نورپردازی سه‌بعدی کامل) ========== */
+.bubble{
+  position:absolute;left:0;top:0;border-radius:50%;
+  background:
+    /* Key Specular — هایلایت اصلی بالا-چپ (هماهنگ با تنگ) */
+    radial-gradient(ellipse 30% 18% at 25% 15%, rgba(255,255,255,1) 0%, rgba(255,255,255,.92) 16%, rgba(255,255,255,.38) 38%, transparent 60%),
+    /* Fill Specular — پایین-راست */
+    radial-gradient(ellipse 22% 15% at 79% 79%, rgba(255,255,255,.95) 0%, rgba(220,245,255,.48) 28%, transparent 55%),
+    /* Specular کوچک میانی */
+    radial-gradient(ellipse 10% 7% at 50% 38%, rgba(255,255,255,.65) 0%, transparent 60%),
+    /* نقطه specular خیلی تیز */
+    radial-gradient(circle 3.5% at 21% 13%, rgba(255,255,255,1) 0%, transparent 75%),
+    /* Fresnel — لبه روشن‌تر و مرکز شفاف‌تر */
+    radial-gradient(circle at 50% 50%,
+      transparent 35%,
+      rgba(255,255,255,.08) 55%,
+      rgba(200,240,255,.18) 75%,
+      rgba(255,255,255,.28) 100%),
+    /* انعکاس محیط ظریف */
+    linear-gradient(130deg,
+      rgba(255,255,255,.1) 0%,
+      transparent 20%,
+      rgba(160,220,255,.07) 40%,
+      transparent 60%,
+      rgba(120,200,255,.05) 80%,
+      transparent 100%),
+    /* لایه حجم داخلی */
+    radial-gradient(circle at 48% 46%,
+      rgba(255,255,255,.18) 0%,
+      rgba(210,245,255,.1) 26%,
+      rgba(150,220,255,.06) 50%,
+      rgba(90,185,245,.035) 75%,
+      rgba(50,150,220,.025) 100%);
+  border:1.5px solid rgba(255,255,255,.62);
+  box-shadow:
+    /* Outer glow هماهنگ با تنگ */
+    0 0 20px rgba(180,235,255,.55),
+    0 0 40px rgba(140,210,255,.28),
+    0 0 60px rgba(100,190,255,.14),
+    /* عمق داخلی */
+    inset 0 0 34px rgba(255,255,255,.52),
+    inset 12px 8px 26px rgba(255,255,255,.42),
+    inset -14px -10px 24px rgba(80,180,255,.2),
+    /* Contact Shadow واقعی */
+    0 12px 22px rgba(0,20,50,.4),
+    0 5px 10px rgba(0,15,40,.25);
+  will-change:transform;cursor:pointer;
+  backdrop-filter: blur(0.8px) saturate(1.3);
+  -webkit-backdrop-filter: blur(0.8px) saturate(1.3);
+}
+/* هایلایت اصلی نرم و بزرگ */
+.bubble:before{
+  content:"";
+  position:absolute;
+  left:8%;top:3.5%;
+  width:46%;height:27%;
+  border-radius:50%;
+  background:radial-gradient(ellipse at 35% 35%,
+    rgba(255,255,255,1) 0%,
+    rgba(255,255,255,.92) 14%,
+    rgba(255,255,255,.48) 36%,
+    rgba(255,255,255,.12) 60%,
+    transparent 80%);
+  transform:rotate(-25deg);
+  pointer-events:none;
+  filter:blur(0.4px);
+}
+/* حلقه رنگین‌کمانی + Fresnel لبه */
+.bubble:after{
+  content:"";
+  position:absolute;inset:-1.3px;
+  border-radius:50%;
+  background:conic-gradient(
+    from 10deg,
+    rgba(255,90,190,.48),
+    rgba(70,200,255,.52),
+    rgba(90,255,195,.38),
+    rgba(255,235,90,.32),
+    rgba(255,130,70,.28),
+    rgba(170,100,255,.32),
+    rgba(255,90,190,.48)
+  );
+  -webkit-mask:radial-gradient(circle, transparent 67%, #000 79%, transparent 94%);
+  mask:radial-gradient(circle, transparent 67%, #000 79%, transparent 94%);
+  pointer-events:none;
+  opacity:.72;
+  mix-blend-mode:screen;
+  filter:blur(0.45px);
+}
+.bubble.burst{animation:burst .4s forwards}
+.bubble.wob{animation:wob .55s}
+
+#hearts{font-size:12px;letter-spacing:-1px}
+.amb{
+  position:absolute;bottom:-20px;border-radius:50%;
+  border:1px solid rgba(230,250,255,.55);
+  background:
+    radial-gradient(ellipse 40% 30% at 28% 25%, rgba(255,255,255,.8) 0%, transparent 55%),
+    radial-gradient(circle at 50% 50%, rgba(200,240,255,.25) 0%, transparent 70%);
+  box-shadow:0 0 6px rgba(180,230,255,.35), inset 0 0 4px rgba(255,255,255,.3);
+  pointer-events:none;animation:rise linear infinite
+}
+.fish{position:absolute;cursor:pointer;animation:bob 2.4s ease-in-out infinite;transition:filter .15s}
+.fish .t{
+  position:absolute;left:6%;width:64%;top:0;height:100%;
+  display:flex;align-items:center;justify-content:center;
+  font-weight:900;text-shadow:0 0 3px #000,0 1px 2px #000;pointer-events:none
+}
+.fish.sel{filter:drop-shadow(0 0 8px #fff) drop-shadow(0 0 14px #ffd166);z-index:3;scale:1.18}
+.fl{position:absolute;font-weight:900;font-size:20px;pointer-events:none;animation:up .9s forwards;z-index:9;text-shadow:0 2px 4px #000;direction:rtl}
+#bar{flex:none;display:flex;justify-content:center;gap:10px;padding:6px 8px 10px;font-size:13px;background:rgba(0,0,0,.35)}
+.btn{
+  background:linear-gradient(#ffd166,#f08c00);color:#4a2600;border:0;border-radius:24px;
+  padding:10px 26px;font:900 17px Vazirmatn,Tahoma,sans-serif;cursor:pointer;box-shadow:0 4px 0 #a45b00
+}
+#ov{
+  position:absolute;inset:0;z-index:20;
+  background:rgba(3,20,45,.88);
+  display:none;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:20px 18px;direction:rtl;gap:10px
+}
+/* پس‌زمینه روشن و زیبای منوی اول */
+#ov.menu-bg{
+  background:
+    radial-gradient(ellipse 120% 80% at 50% -10%, rgba(255,255,255,.55) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 50% at 15% 80%, rgba(120,220,255,.35) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 45% at 90% 70%, rgba(180,140,255,.25) 0%, transparent 55%),
+    linear-gradient(165deg,
+      #c8eefe 0%,
+      #a8e0ff 22%,
+      #7ec8f5 48%,
+      #5bb0e8 72%,
+      #3d9ad4 100%);
+}
+#ov.menu-bg h1{
+  color:#0a3a66;
+  text-shadow:0 2px 0 rgba(255,255,255,.6), 0 4px 12px rgba(0,60,120,.2);
+}
+#ov.menu-bg p, #ov.menu-bg .menu-best{
+  color:#0d4a7a;
+  text-shadow:0 1px 0 rgba(255,255,255,.4);
+}
+#ov h1{margin:0;font-size:28px;color:#ffd166;text-shadow:0 3px 0 #a45b00}
+#ov p{margin:0;font-size:14px;line-height:1.85;max-width:340px}
+.stars{font-size:44px;color:#ffd166;letter-spacing:6px}
+
+/* دکمه‌های منوی کریستالی سه‌بعدی */
+.menu-btns{display:flex;flex-direction:column;gap:16px;width:100%;max-width:320px;margin-top:10px}
+.crystal-btn{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:74px;border:0;border-radius:18px;cursor:pointer;
+  font:900 18px Vazirmatn,Tahoma,sans-serif;color:#fff;
+  text-shadow:0 2px 4px rgba(0,20,50,.5);overflow:hidden;
+  transition:transform .15s,filter .15s;-webkit-tap-highlight-color:transparent;
+}
+.crystal-btn:active{transform:scale(.96) translateY(3px)}
+.crystal-btn .cb-title{position:relative;z-index:2;font-size:18px}
+.crystal-btn .cb-sub{position:relative;z-index:2;font-size:11px;opacity:.88;font-weight:700;margin-top:3px}
+.crystal-btn::before{
+  content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;
+  background:
+    radial-gradient(ellipse 80% 50% at 25% 15%, rgba(255,255,255,.85) 0%, rgba(255,255,255,.25) 40%, transparent 70%),
+    radial-gradient(ellipse 40% 30% at 80% 70%, rgba(255,255,255,.35) 0%, transparent 60%),
+    linear-gradient(160deg, rgba(255,255,255,.22) 0%, transparent 40%, rgba(0,0,0,.1) 100%);
+  border:1.5px solid rgba(255,255,255,.5);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -3px 10px rgba(0,30,60,.18);
+}
+.crystal-btn::after{
+  content:"";position:absolute;left:12%;top:8%;width:36%;height:18%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(ellipse at 40% 40%, rgba(255,255,255,.95) 0%, rgba(255,255,255,.3) 50%, transparent 80%);
+  transform:rotate(-20deg);filter:blur(.3px);
+}
+.cb-like{
+  background:linear-gradient(145deg,#1a8fd4 0%,#0d6aad 42%,#085a9a 100%);
+  box-shadow:0 6px 0 #054a7a,0 10px 24px rgba(0,40,90,.45),0 0 22px rgba(80,180,255,.35),inset 0 0 30px rgba(255,255,255,.12);
+}
+.cb-combine{
+  background:linear-gradient(145deg,#2ec4a0 0%,#1a9e7a 42%,#0f7a5c 100%);
+  box-shadow:0 6px 0 #0a5c45,0 10px 24px rgba(0,50,40,.45),0 0 22px rgba(80,255,200,.3),inset 0 0 30px rgba(255,255,255,.12);
+}
+.cb-multiply{
+  background:linear-gradient(145deg,#c45ad4 0%,#9a3ab0 42%,#7a2a8a 100%);
+  box-shadow:0 6px 0 #5a1a6a,0 10px 24px rgba(40,0,60,.45),0 0 22px rgba(220,120,255,.35),inset 0 0 30px rgba(255,255,255,.12);
+}
+.crystal-btn:hover{filter:brightness(1.1)}
+.menu-best{font-size:13px;opacity:.85;margin-top:6px}
+.menu-credit{font-size:12px;opacity:.78;margin-top:10px;font-weight:700;letter-spacing:.3px}
+
+/* —— صفحه راهنمای حرفه‌ای و شیک —— */
+.guide-wrap{width:100%;max-width:370px;direction:rtl}
+.guide-hero{
+  text-align:center;margin-bottom:14px
+}
+.guide-badge{
+  display:inline-block;padding:5px 14px;border-radius:20px;font:900 11px Vazirmatn,Tahoma,sans-serif;
+  letter-spacing:.5px;color:#fff;margin-bottom:8px;
+  box-shadow:0 3px 10px rgba(0,40,80,.2)
+}
+.guide-badge.like{background:linear-gradient(135deg,#1a8fd4,#0d6aad)}
+.guide-badge.combine{background:linear-gradient(135deg,#2ec4a0,#0f7a5c)}
+.guide-badge.multiply{background:linear-gradient(135deg,#c45ad4,#7a2a8a)}
+.guide-hero h2{
+  margin:0;font-size:22px;color:#0a3a66;
+  text-shadow:0 1px 0 rgba(255,255,255,.7)
+}
+.guide-hero .sub{
+  margin:4px 0 0;font-size:12.5px;color:#2a6a9a;opacity:.9;font-weight:700
+}
+.guide-card{
+  background:linear-gradient(180deg,rgba(255,255,255,.88) 0%,rgba(245,252,255,.78) 100%);
+  border-radius:22px;padding:6px;text-align:right;
+  box-shadow:
+    0 12px 36px rgba(0,50,100,.16),
+    0 2px 0 rgba(255,255,255,.9) inset,
+    0 -1px 0 rgba(0,60,100,.06) inset;
+  border:1.5px solid rgba(255,255,255,.85);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)
+}
+.guide-step{
+  display:flex;align-items:center;gap:12px;
+  margin:0;padding:13px 12px;border-radius:16px;
+  transition:background .15s
+}
+.guide-step + .guide-step{border-top:1px solid rgba(10,80,140,.08)}
+.guide-num{
+  flex:none;width:34px;height:34px;border-radius:12px;
+  background:linear-gradient(145deg,#e8f6ff,#b8e0f8);color:#0a4a7c;
+  font:900 15px Vazirmatn,Tahoma,sans-serif;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 6px rgba(0,60,120,.12), inset 0 1px 0 #fff;
+  border:1px solid rgba(255,255,255,.9)
+}
+.guide-step p{margin:0;font-size:13.5px;line-height:1.7;color:#0d3d66;font-weight:700;flex:1}
+.guide-ex{
+  margin:8px 6px 6px;padding:12px 14px;border-radius:14px;
+  background:linear-gradient(135deg,rgba(14,123,189,.1),rgba(80,180,255,.08));
+  border:1px solid rgba(14,123,189,.15);
+  font-size:13px;color:#0a4a7c;font-weight:700;line-height:1.85;text-align:center
+}
+.guide-ex .lbl{
+  display:block;font-size:10.5px;color:#3a7aaa;margin-bottom:4px;
+  letter-spacing:.4px;font-weight:900
+}
+.guide-tip{
+  margin:4px 6px 8px;padding:10px 12px;border-radius:12px;text-align:center;
+  background:linear-gradient(135deg,#fff6e0,#ffe8b0);
+  border:1px solid rgba(200,150,40,.25);
+  color:#6a4200;font-size:12.5px;font-weight:900;line-height:1.6
+}
+.guide-actions{display:flex;flex-direction:column;gap:9px;width:100%;max-width:370px;margin-top:14px}
+.guide-actions .btn{width:100%;padding:12px 26px;font-size:17px;border-radius:16px}
+.btn-start{
+  background:linear-gradient(145deg,#2ec4a0,#1a9e7a)!important;color:#fff!important;
+  box-shadow:0 5px 0 #0a5c45,0 8px 20px rgba(0,80,60,.3)!important;
+  text-shadow:0 1px 2px rgba(0,40,30,.3)
+}
+.btn-ghost{
+  background:rgba(255,255,255,.6)!important;color:#0a3a66!important;
+  box-shadow:0 3px 0 rgba(0,60,100,.15)!important;border:1.5px solid rgba(255,255,255,.75);
+  font-size:14px!important;padding:9px 20px!important
+}
+
+/* —— افکت‌های پیشرفته UI —— */
+#ov{transition:opacity .35s ease,background .4s ease}
+#ov.ov-in{animation:ovFadeIn .4s ease both}
+#ov.ov-out{animation:ovFadeOut .28s ease both}
+.menu-particles{
+  position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0
+}
+.menu-particles span{
+  position:absolute;bottom:-20px;border-radius:50%;
+  background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.9),rgba(180,230,255,.35) 50%,transparent 70%);
+  box-shadow:0 0 8px rgba(255,255,255,.4);
+  animation:menuRise linear infinite
+}
+.menu-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;width:100%;max-width:370px}
+.menu-content h1{animation:slideDown .5s cubic-bezier(.22,1,.36,1) both}
+.menu-content > p{animation:slideDown .5s .08s cubic-bezier(.22,1,.36,1) both}
+.crystal-btn{
+  opacity:0;animation:btnPop .55s cubic-bezier(.22,1,.36,1) forwards;
+  overflow:hidden
+}
+.crystal-btn:nth-child(1){animation-delay:.12s}
+.crystal-btn:nth-child(2){animation-delay:.22s}
+.crystal-btn:nth-child(3){animation-delay:.32s}
+.crystal-btn .shine{
+  position:absolute;top:-50%;left:-60%;width:40%;height:200%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);
+  transform:rotate(25deg);pointer-events:none;
+  animation:shineSweep 3.5s ease-in-out infinite
+}
+.menu-best,.menu-credit{animation:fadeUp .5s .4s both}
+.guide-wrap{animation:guideIn .5s cubic-bezier(.22,1,.36,1) both}
+.guide-step{opacity:0;animation:stepIn .4s cubic-bezier(.22,1,.36,1) forwards}
+.guide-step:nth-child(1){animation-delay:.15s}
+.guide-step:nth-child(2){animation-delay:.25s}
+.guide-step:nth-child(3){animation-delay:.35s}
+.guide-ex{opacity:0;animation:fadeUp .4s .45s both}
+.guide-tip{opacity:0;animation:fadeUp .4s .55s both}
+.guide-actions{opacity:0;animation:fadeUp .4s .6s both}
+.crystal-btn:active,.btn:active{transform:scale(.96) translateY(2px)}
+.btn{transition:transform .12s,filter .15s,box-shadow .15s}
+.btn:hover{filter:brightness(1.06)}
+
+@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes pulse{to{filter:drop-shadow(0 0 12px #fff200) brightness(1.3)}}
+@keyframes shake{
+  0%,100%{translate:0}15%{translate:-10px}30%{translate:10px}45%{translate:-8px}60%{translate:8px}75%{translate:-4px}
+}
+@keyframes burst{to{scale:1.45;opacity:0;filter:brightness(1.4)}}
+@keyframes wob{30%{scale:1.1 .91}60%{scale:.95 1.05}}
+@keyframes rise{to{transform:translateY(-110vh)}}
+@keyframes up{to{transform:translateY(-55px);opacity:0}}
+@keyframes okGlow{
+  0%{filter:brightness(1)}
+  40%{filter:brightness(1.35) drop-shadow(0 0 14px #7CFC9A)}
+  100%{filter:brightness(1)}
+}
+@keyframes fishOk{
+  0%{filter:drop-shadow(0 0 0 transparent)}
+  40%{filter:drop-shadow(0 0 12px #7CFC9A) brightness(1.2);scale:1.15}
+  100%{filter:drop-shadow(0 0 0 transparent);scale:1}
+}
+@keyframes ovFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes ovFadeOut{from{opacity:1}to{opacity:0}}
+@keyframes slideDown{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes btnPop{from{opacity:0;transform:translateY(24px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes guideIn{from{opacity:0;transform:translateY(20px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes stepIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:translateX(0)}}
+@keyframes shineSweep{
+  0%,60%{left:-60%;opacity:0}
+  70%{opacity:1}
+  100%{left:130%;opacity:0}
+}
+@keyframes menuRise{to{transform:translateY(-110vh) scale(.6);opacity:0}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <span id="hearts">❤❤❤</span>
+    <span id="score">۰</span>
+    <span>
+      <span class="ib" id="hb">💡 ۳</span>
+      <span class="ib" id="sb">🔊</span>
+      <span class="ib" id="pb">⏸</span>
+    </span>
+  </div>
+  <div id="prog"><div id="progf"></div></div>
+  <div id="info"><span id="lv"></span><span id="cmb"></span></div>
+  <div id="shelf"></div>
+  <div id="field"></div>
+  <div id="bar">۱) ماهی را بزن ۲) روی تنگِ هم‌متشابهش بزن</div>
+  <div id="ov"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id),R=Math.random,pick=a=>a[Math.floor(R()*a.length)];
+const fa=s=>String(s).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
+const PAL=[['#ff2d95','#b3126a'],['#a66bff','#ff6fa3'],['#ff8a3d','#d84315'],['#27b5a8','#157a74'],['#e8a900','#d4680a'],['#3d7bff','#1f3fb0']];
+const POOL=[
+  [[1,0,0],[0,1,0],[0,0,1]],
+  [[2,0,0],[0,2,0],[0,0,2]],
+  [[1,1,0],[1,0,1],[0,1,1]],
+  [[2,1,0],[1,2,0],[2,0,1],[1,0,2],[0,2,1],[0,1,2],[1,1,1]],
+  [[3,0,0],[0,3,0],[0,0,3],[2,2,0],[2,0,2],[0,2,2]]
+];
+const L=['x','y','z'],TW=104,GAP=128;
+const VARS_EASY=['a','x','y'], VARS_MED=['a','b','x','y'];
+
+/* —— حالت‌های بازی ——
+   like     : تشخیص جملات متشابه (ظرفیت ۳)
+   combine  : جمع و تفریق عبارت‌ها (ظرفیت ۲)
+   multiply : ضرب عبارت‌ها (ظرفیت ۲)
+*/
+function modeNeed(){return S.mode==='like'?3:2}
+function modeLabel(){
+  if(S.mode==='like')return 'متشابه';
+  if(S.mode==='combine')return S.diff===1?'جمع‌وتفریق (آسان)':'جمع‌وتفریق (متوسط)';
+  return 'ضرب عبارت‌ها';
+}
+function updateBar(){
+  if(S.mode==='like')
+    $('bar').textContent='۱) ماهی را بزن ۲) روی تنگِ هم‌متشابهش بزن';
+  else if(S.mode==='combine')
+    $('bar').textContent='عبارت را ساده کن و روی تنگِ پاسخ درست بزن (هر تنگ ۲ پاسخ)';
+  else
+    $('bar').textContent='حاصل ضرب را پیدا کن و روی تنگِ پاسخ بزن (هر تنگ ۲ پاسخ)';
+}
+
+/* SVG شیشه تنگ - کریستالی و صیقلی واقعی */
+const GLASS=`<svg class="g" viewBox="0 0 100 96">
+  <defs>
+    <linearGradient id="glassRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="20%" stop-color="#f0fbff" stop-opacity="0.98"/>
+      <stop offset="50%" stop-color="#b8e8ff" stop-opacity="0.8"/>
+      <stop offset="75%" stop-color="#70c8f5" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#3a9ad0" stop-opacity="0.4"/>
+    </linearGradient>
+    <linearGradient id="topShine" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="35%" stop-color="#ffffff" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rimGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#d0f4ff" stop-opacity="0.25"/>
+    </linearGradient>
+    <radialGradient id="glassBody" cx="38%" cy="22%" r="72%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="45%" stop-color="#b0e0ff" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#4080c0" stop-opacity="0.04"/>
+    </radialGradient>
+  </defs>
+  <!-- بدنه شفاف شیشه -->
+  <path d="M27 10Q50 5 73 10L74 16Q97 30 97 57Q97 91 50 92Q3 91 3 57Q3 30 26 16Z"
+        fill="url(#glassBody)" stroke="url(#glassRim)" stroke-width="3.4"/>
+  <!-- لبه بالایی ضخیم و درخشان -->
+  <ellipse cx="50" cy="8.2" rx="25.5" ry="6.5"
+           fill="url(#rimGlow)" stroke="#f5fcff" stroke-width="2.8"/>
+  <!-- هایلایت چپ قوی -->
+  <path d="M13 33Q10 52 19 73" stroke="#ffffff" stroke-opacity="0.98"
+        stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- هایلایت چپ نازک‌تر -->
+  <path d="M18 29Q15 50 23 69" stroke="#ffffff" stroke-opacity="0.5"
+        stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <!-- هایلایت راست قوی‌تر -->
+  <path d="M83 31Q87 50 79 71" stroke="#ffffff" stroke-opacity="0.58"
+        stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- درخشش بالای داخلی -->
+  <ellipse cx="37" cy="17" rx="17" ry="11" fill="url(#topShine)" opacity="0.9"/>
+  <!-- بازتاب پایین نرم -->
+  <path d="M19 75Q50 84 81 75" stroke="#ffffff" stroke-opacity="0.4"
+        stroke-width="2.2" fill="none"/>
+  <!-- نقطه درخشان کوچک روی لبه -->
+  <circle cx="31" cy="8.5" r="2.5" fill="#ffffff" opacity="0.95"/>
+</svg>`;
+
+function amb(){
+  for(let i=0;i<16;i++){
+    const e=document.createElement('span'),s=3+R()*9;
+    e.className='amb';
+    e.style.cssText=`width:${s}px;height:${s}px;left:${R()*100}%;animation-duration:${8+R()*12}s;animation-delay:-${R()*14}s`;
+    $('field').appendChild(e);
+  }
+}
+
+let S={},sound=true,AC,musicNodes=[];
+let best=0;try{best=+localStorage.getItem('lt_best')||0}catch(e){}
+
+function vars(k,rev){
+  let a=k.map((e,i)=>e?'<i>'+L[i]+'</i>'+(e>1?'<sup>'+fa(e)+'</sup>':''):'');
+  if(rev)a.reverse();
+  return a.join('');
+}
+function term(c,k,rev){
+  let s=c===null?'':(c<0?'−':'')+(Math.abs(c)===1?'':fa(Math.abs(c)));
+  return '<span class="m">'+s+vars(k,rev)+'</span>';
+}
+/* نمایش ضریب + متغیر ساده مثل 5a یا −3x */
+function monoHtml(c,v){
+  if(c===0)return '<span class="m">۰</span>';
+  const sign=c<0?'−':'';
+  const abs=Math.abs(c);
+  const coef=abs===1?'':fa(abs);
+  return '<span class="m">'+sign+coef+'<i>'+v+'</i></span>';
+}
+/* نمایش عبارت جمع/تفریق مثل 2a+3a یا −2a−3a */
+function exprHtml(parts,ops,v){
+  let s='<span class="m">';
+  parts.forEach((p,i)=>{
+    const abs=Math.abs(p);
+    const coef=abs===1?'':fa(abs);
+    if(i===0){
+      if(p<0)s+='−';
+      s+=coef+'<i>'+v+'</i>';
+    }else if(ops[i-1]==='+'){
+      s+=(p<0?'−':'+')+coef+'<i>'+v+'</i>';
+    }else{
+      s+='−'+coef+'<i>'+v+'</i>';
+    }
+  });
+  return s+'</span>';
+}
+/* نمایش ضرب مثل 2×3a یا −2×3a */
+function mulHtml(a,b,v,form){
+  const n=x=>(x<0?'−':'')+fa(Math.abs(x));
+  if(form===0)return '<span class="m">'+n(a)+'×'+n(b)+'<i>'+v+'</i></span>';
+  return '<span class="m">'+n(a)+'<i>'+v+'</i>×'+n(b)+'</span>';
+}
+/* تولید عبارت جمع/تفریق — با پاسخ مثبت و منفی */
+function genCombine(diff){
+  const v=pick(diff===1?VARS_EASY:VARS_MED);
+  const absT=diff===1?(3+Math.floor(R()*5)):(4+Math.floor(R()*8));
+  const neg=R()<0.4;
+  const target=neg?-absT:absT;
+  if(R()<0.55){
+    const c1=1+Math.floor(R()*(absT-1));
+    const c2=absT-c1;
+    if(neg)return{parts:[-c1,-c2],ops:['+'],v,result:target,key:target+'|'+v};
+    return{parts:[c1,c2],ops:['+'],v,result:target,key:target+'|'+v};
+  }else{
+    const c2=1+Math.floor(R()*(diff===1?3:5));
+    if(neg)return{parts:[c2,c2+absT],ops:['−'],v,result:target,key:target+'|'+v};
+    return{parts:[absT+c2,c2],ops:['−'],v,result:target,key:target+'|'+v};
+  }
+}
+/* چند عبارت مختلف با پاسخ یکسان (مثبت یا منفی) */
+function genCombineFamily(diff,key){
+  const [rs,v]=key.split('|');
+  const target=+rs;
+  const absT=Math.abs(target);
+  const neg=target<0;
+  const list=[];
+  for(let i=1;i<absT;i++){
+    if(neg)list.push({parts:[-i,-(absT-i)],ops:['+'],v,result:target,key});
+    else list.push({parts:[i,absT-i],ops:['+'],v,result:target,key});
+  }
+  const maxSub=diff===1?4:7;
+  for(let s=1;s<=maxSub;s++){
+    if(neg)list.push({parts:[s,s+absT],ops:['−'],v,result:target,key});
+    else list.push({parts:[absT+s,s],ops:['−'],v,result:target,key});
+  }
+  return list.length?list:[genCombine(diff)];
+}
+/* تولید ضرب — با حاصل مثبت و منفی */
+function genMultiply(){
+  const v=pick(VARS_EASY);
+  let k=2+Math.floor(R()*5);
+  let c=1+Math.floor(R()*5);
+  let result=k*c;
+  if(R()<0.4){
+    result=-result;
+    if(R()<0.5)k=-k;else c=-c;
+  }
+  const form=R()<0.5?0:1;
+  return{k,c,v,result,form,key:result+'|'+v};
+}
+function genMultiplyFamily(key){
+  const [rs,v]=key.split('|');
+  const target=+rs;
+  const absT=Math.abs(target);
+  const list=[];
+  for(let k=2;k<=8;k++){
+    if(absT%k===0){
+      const c=absT/k;
+      if(c>=1&&c<=9){
+        if(target<0){
+          list.push({k:-k,c,v,result:target,form:0,key});
+          list.push({k,c:-c,v,result:target,form:1,key});
+        }else{
+          list.push({k,c,v,result:target,form:0,key});
+          list.push({k,c,v,result:target,form:1,key});
+        }
+      }
+    }
+  }
+  return list.length?list:[genMultiply()];
+}
+function fishSvg(c){
+  return `<svg viewBox="0 0 80 52">
+    <path d="M2 8 L26 26 L2 44 Q9 26 2 8Z" fill="${c[1]}"/>
+    <path d="M34 8 Q46 -3 58 10Z" fill="${c[1]}"/>
+    <ellipse cx="44" cy="27" rx="34" ry="21" fill="${c[0]}"/>
+    <ellipse cx="42" cy="17" rx="20" ry="6" fill="#fff" opacity=".25"/>
+    <circle cx="68" cy="22" r="5" fill="#fff"/>
+    <circle cx="69" cy="22" r="2.6" fill="#222"/>
+  </svg>`;
+}
+
+function tone(f,d,ty,v,f2){
+  if(!sound)return;
+  try{
+    AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=ty||'sine';
+    o.frequency.setValueAtTime(f,AC.currentTime);
+    if(f2)o.frequency.exponentialRampToValueAtTime(f2,AC.currentTime+d);
+    g.gain.setValueAtTime(v||.15,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);
+    o.connect(g);g.connect(AC.destination);
+    o.start();o.stop(AC.currentTime+d);
+  }catch(e){}
+}
+const sPop=()=>tone(700,.15,'sine',.2,150);
+const sOk=()=>{tone(660,.12);setTimeout(()=>tone(880,.15),90)};
+const sBad=()=>tone(160,.3,'sawtooth',.12,90);
+const sWin=()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.25),i*120));
+const sDrop=()=>tone(500,.25,'sine',.1,900);
+
+function startMusic(){
+  if(!sound||musicNodes.length)return;
+  try{
+    AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+    const master=AC.createGain();
+    master.gain.value=.07;
+    master.connect(AC.destination);
+
+    const pad=AC.createOscillator();
+    pad.type='sine';
+    pad.frequency.value=110;
+    const padG=AC.createGain();
+    padG.gain.value=.35;
+    const padF=AC.createBiquadFilter();
+    padF.type='lowpass';padF.frequency.value=400;
+    pad.connect(padF);padF.connect(padG);padG.connect(master);
+    pad.start();
+
+    const pad2=AC.createOscillator();
+    pad2.type='triangle';
+    pad2.frequency.value=164.8;
+    const pad2G=AC.createGain();
+    pad2G.gain.value=.18;
+    pad2.connect(pad2G);pad2G.connect(master);
+    pad2.start();
+
+    const notes=[261.63,329.63,392,523.25,392,329.63];
+    let ni=0;
+    const arp=AC.createOscillator();
+    arp.type='sine';
+    const arpG=AC.createGain();
+    arpG.gain.value=0;
+    const arpF=AC.createBiquadFilter();
+    arpF.type='lowpass';arpF.frequency.value=1200;
+    arp.connect(arpF);arpF.connect(arpG);arpG.connect(master);
+    arp.start();
+
+    function tick(){
+      if(!sound||!S.run)return;
+      const now=AC.currentTime;
+      arp.frequency.setValueAtTime(notes[ni%notes.length],now);
+      arpG.gain.cancelScheduledValues(now);
+      arpG.gain.setValueAtTime(0,now);
+      arpG.gain.linearRampToValueAtTime(.22,now+.08);
+      arpG.gain.exponentialRampToValueAtTime(.001,now+.55);
+      ni++;
+    }
+    const arpTimer=setInterval(tick,720);
+
+    function bubbleTone(){
+      if(!sound||!S.run)return;
+      const f=400+R()*600;
+      const o=AC.createOscillator(),g=AC.createGain();
+      o.type='sine';
+      o.frequency.setValueAtTime(f,AC.currentTime);
+      o.frequency.exponentialRampToValueAtTime(f*.4,AC.currentTime+.4);
+      g.gain.setValueAtTime(.04,AC.currentTime);
+      g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.45);
+      o.connect(g);g.connect(master);
+      o.start();o.stop(AC.currentTime+.5);
+      setTimeout(bubbleTone,1800+R()*2500);
+    }
+    setTimeout(bubbleTone,1200);
+
+    musicNodes=[pad,pad2,arp,master,arpTimer];
+  }catch(e){}
+}
+function stopMusic(){
+  try{
+    musicNodes.forEach(n=>{
+      if(n&&n.stop)try{n.stop()}catch(e){}
+      if(typeof n==='number')clearInterval(n);
+    });
+  }catch(e){}
+  musicNodes=[];
+}
+
+function pool(){
+  let p=[];
+  const maxIdx=Math.min(S.level+1,POOL.length);
+  for(let i=0;i<maxIdx;i++)p=p.concat(POOL[i]);
+  if(S.done>3)p=p.concat(POOL[Math.min(3,POOL.length-1)]);
+  if(S.done>6)p=p.concat(POOL[Math.min(4,POOL.length-1)]);
+  return p;
+}
+
+function startMode(mode,diff){
+  showGuide(mode,diff||1);
+}
+function newGame(){
+  startMode(S.mode||'like',S.diff||1);
+}
+function menuParticles(){
+  let h='<div class="menu-particles">';
+  for(let i=0;i<18;i++){
+    const s=4+R()*10,l=R()*100,d=6+R()*14,del=R()*12;
+    h+=`<span style="width:${s}px;height:${s}px;left:${l}%;animation-duration:${d}s;animation-delay:-${del}s;opacity:${.25+R()*.5}"></span>`;
+  }
+  return h+'</div>';
+}
+
+function showMenu(){
+  stopMusic();
+  S.run=false;S.tanks=[];S.bubbles=[];S.sel=null;
+  $('shelf').innerHTML='';$('field').innerHTML='';
+  const o=$('ov');
+  o.classList.add('menu-bg');
+  o.classList.remove('ov-out');
+  o.style.display='flex';
+  o.classList.add('ov-in');
+  o.innerHTML=menuParticles()+`<div class="menu-content">
+    <h1>🐠 بازی عبارت‌های جبری</h1>
+    <p style="opacity:.9;margin-bottom:2px">یک مرحله را انتخاب کن</p>
+    <div class="menu-btns">
+      <button class="crystal-btn cb-like" onclick="startMode('like',1)">
+        <span class="shine"></span>
+        <span class="cb-title">جملات متشابه</span>
+        <span class="cb-sub">تشخیص جمله‌های هم‌متغیر · ۳ ماهی</span>
+      </button>
+      <button class="crystal-btn cb-combine" onclick="startMode('combine',1)">
+        <span class="shine"></span>
+        <span class="cb-title">جمع جبری</span>
+        <span class="cb-sub">جمع و تفریق عبارت‌ها · ۲ پاسخ</span>
+      </button>
+      <button class="crystal-btn cb-multiply" onclick="startMode('multiply',1)">
+        <span class="shine"></span>
+        <span class="cb-title">ضرب جبری</span>
+        <span class="cb-sub">حاصل‌ضرب عبارت‌ها · ۲ پاسخ</span>
+      </button>
+    </div>
+    <p class="menu-best">بهترین امتیاز: ${fa(best)}</p>
+    <p class="menu-credit">تهیه‌کننده: مهناز حیدری</p>
+  </div>`;
+}
+
+function showGuide(mode,diff){
+  S.pendingMode=mode;
+  S.pendingDiff=diff||1;
+  stopMusic();
+  S.run=false;
+  const o=$('ov');
+  o.classList.add('menu-bg');
+  o.style.display='flex';
+  let badge,badgeCls,title,sub,steps,tip,ex;
+  if(mode==='like'){
+    badge='مرحله ۱';badgeCls='like';title='جملات متشابه';
+    sub='تشخیص جمله‌های هم‌متغیر';
+    steps=[
+      ['۱','ماهی داخل حباب را لمس کن تا انتخاب شود'],
+      ['۲','روی تنگی بزن که جملهٔ <b>متشابه</b> دارد'],
+      ['۳','با ۳ ماهی متشابه، تنگ پر می‌شود']
+    ];
+    ex='ضریب مهم نیست — <span class="m">−۳<i>x</i></span> و <span class="m">۵<i>x</i></span> هر دو متشابه‌اند';
+    tip='اگر اشتباه بزنی یا تنگ خارج شود، یک جان کم می‌شود';
+  }else if(mode==='combine'){
+    badge='مرحله ۲';badgeCls='combine';title='جمع جبری';
+    sub='ساده کردن عبارت‌های جمع و تفریق';
+    steps=[
+      ['۱','عبارت روی ماهی را ساده کن'],
+      ['۲','روی تنگِ <b>پاسخ درست</b> بزن'],
+      ['۳','هر تنگ ۲ پاسخ می‌خواهد (مثبت یا منفی)']
+    ];
+    ex='<span class="m">۲<i>a</i>+۳<i>a</i></span> و <span class="m"><i>a</i>+۴<i>a</i></span> ← <span class="m">۵<i>a</i></span><br><span class="m">−۲<i>a</i>−۳<i>a</i></span> ← <span class="m">−۵<i>a</i></span>';
+    tip='عبارت‌های مختلف می‌توانند یک پاسخ داشته باشند';
+  }else{
+    badge='مرحله ۳';badgeCls='multiply';title='ضرب جبری';
+    sub='محاسبه حاصل‌ضرب عبارت‌ها';
+    steps=[
+      ['۱','حاصل ضرب روی ماهی را حساب کن'],
+      ['۲','روی تنگِ <b>حاصل درست</b> بزن'],
+      ['۳','هر تنگ ۲ پاسخ می‌خواهد (مثبت یا منفی)']
+    ];
+    ex='<span class="m">۲×۳<i>a</i></span> ← <span class="m">۶<i>a</i></span> &nbsp;·&nbsp; <span class="m">−۲×۳<i>a</i></span> ← <span class="m">−۶<i>a</i></span>';
+    tip='علامت منفی را در ضرب فراموش نکن';
+  }
+  const stepsHtml=steps.map(([n,t])=>`<div class="guide-step"><div class="guide-num">${n}</div><p>${t}</p></div>`).join('');
+  o.classList.remove('ov-out');
+  o.classList.add('ov-in');
+  o.innerHTML=menuParticles()+`<div class="guide-wrap">
+      <div class="guide-hero">
+        <span class="guide-badge ${badgeCls}">${badge}</span>
+        <h2>${title}</h2>
+        <p class="sub">${sub}</p>
+      </div>
+      <div class="guide-card">
+        ${stepsHtml}
+        <div class="guide-ex"><span class="lbl">📌 مثال</span>${ex}</div>
+        <div class="guide-tip">💡 ${tip}</div>
+      </div>
+      <div class="guide-actions">
+        <button class="btn btn-start" onclick="beginFromGuide()">شروع بازی ▶</button>
+        <button class="btn btn-ghost" onclick="showMenu()">بازگشت به منو</button>
+      </div>
+    </div>`;
+}
+function beginFromGuide(){
+  const o=$('ov');
+  o.classList.add('ov-out');
+  setTimeout(()=>{
+    stopMusic();
+    S={level:1,score:0,hearts:5,hints:5,paused:false,mode:S.pendingMode,diff:S.pendingDiff||1};
+    startLevel();
+  },280);
+}
+
+function startLevel(){
+  const o=$('ov');
+  o.style.display='none';
+  o.style.opacity='1';
+  o.classList.remove('menu-bg','ov-out','ov-in');
+  $('shelf').innerHTML='';
+  $('field').innerHTML='';
+  // سرعت نهایی نزدیک سرعت اصلی؛ شروع آرام فقط چند ثانیه
+  const maxSpd=13+S.level*2+(S.mode==='like'?1:2);
+  const baseSpd=Math.max(5, maxSpd*0.38);
+  Object.assign(S,{
+    goal:S.mode==='like'?(8+S.level*3):(6+S.level*2),
+    done:0,combo:0,mistakes:0,
+    tanks:[],bubbles:[],sel:null,run:true,t:0,
+    spdBase:baseSpd,spdMax:maxSpd,spd:baseSpd,
+    need:modeNeed()
+  });
+  S.W=$('shelf').clientWidth;
+  const fw=$('field').clientWidth,fh=$('field').clientHeight;
+  const rows=fh>460?4:3,cw=fw/3,ch=fh/rows;
+  S.B=Math.min(126,cw+8,ch+16);
+  S.slots=[];
+  for(let r=0;r<rows;r++)for(let c=0;c<3;c++){
+    const k=.82+R()*.3,w=S.B*k;
+    S.slots.push({
+      k,x:Math.max(0,Math.min(fw-w,cw*c+(cw-w)/2+(R()-.5)*cw*.3+(r%2?cw*.1:-cw*.05))),
+      y:Math.max(-6,Math.min(fh-w+6,ch*r+(ch-w)/2+(R()-.5)*ch*.25)),
+      ax:7+R()*9,ay:7+R()*9,f:.55+R()*.6
+    });
+  }
+  for(let x=S.W*.08;x<S.W*.9;x+=GAP)spawnTank(x);
+  amb();
+  S.slots.forEach((_,i)=>fillBubble(i,true));
+  hud();
+  updateBar();
+  if(sound)startMusic();
+}
+
+function spawnTank(x){
+  const e=document.createElement('div');
+  e.className='tank';
+  let t;
+  if(S.mode==='like'){
+    const used=S.tanks.map(t=>t.key.join());
+    let candidates=pool().filter(k=>!used.includes(k.join()));
+    if(S.lastFilled){
+      const related=candidates.filter(k=>k.some((v,i)=>v>0&&S.lastFilled[i]>0)||k.some(v=>v>=2));
+      if(related.length)candidates=related.concat(candidates);
+    }
+    const key=pick(candidates.length?candidates:pool());
+    e.innerHTML=`<div class="bowl"><div class="wc"><div class="water"></div><div class="inside"></div></div>${GLASS}</div>
+      <div class="plate">${term(null,key,false)}<b>۰/${fa(S.need)}</b></div>`;
+    t={key,x,n:0,el:e,mode:'like'};
+  }else if(S.mode==='combine'){
+    const used=S.tanks.map(t=>t.akey);
+    let fam,akey;
+    do{fam=genCombine(S.diff);akey=fam.key}while(used.includes(akey)&&used.length<6);
+    e.innerHTML=`<div class="bowl"><div class="wc"><div class="water"></div><div class="inside"></div></div>${GLASS}</div>
+      <div class="plate">${monoHtml(fam.result,fam.v)}<b>۰/${fa(S.need)}</b></div>`;
+    t={key:null,akey,result:fam.result,v:fam.v,x,n:0,el:e,mode:'combine'};
+  }else{
+    const used=S.tanks.map(t=>t.akey);
+    let fam,akey;
+    do{fam=genMultiply();akey=fam.key}while(used.includes(akey)&&used.length<6);
+    e.innerHTML=`<div class="bowl"><div class="wc"><div class="water"></div><div class="inside"></div></div>${GLASS}</div>
+      <div class="plate">${monoHtml(fam.result,fam.v)}<b>۰/${fa(S.need)}</b></div>`;
+    t={key:null,akey,result:fam.result,v:fam.v,x,n:0,el:e,mode:'multiply'};
+  }
+  $('shelf').appendChild(e);
+  e._t=t;
+  S.tanks.push(t);
+}
+
+function newFish(){
+  if(S.mode==='like'){
+    const ks=S.tanks.map(t=>t.key);
+    const k=R()<.65?pick(ks):pick(pool());
+    const m=S.level<2?5:S.level<3?9:12;
+    let c=1+Math.floor(R()*m);
+    if(R()<.45)c=-c;
+    return{mode:'like',key:k,c,rev:S.level>=4&&R()<.5,col:pick(PAL)};
+  }
+  if(S.mode==='combine'){
+    // ترجیح پاسخ‌های تنگ‌های موجود
+    const tankKeys=S.tanks.filter(t=>t.n<S.need).map(t=>t.akey);
+    let fam;
+    if(tankKeys.length&&R()<0.7){
+      const akey=pick(tankKeys);
+      const family=genCombineFamily(S.diff,akey);
+      fam=pick(family);
+    }else{
+      fam=genCombine(S.diff);
+    }
+    return{mode:'combine',parts:fam.parts,ops:fam.ops,v:fam.v,result:fam.result,akey:fam.key,col:pick(PAL)};
+  }
+  // multiply
+  const tankKeys=S.tanks.filter(t=>t.n<S.need).map(t=>t.akey);
+  let fam;
+  if(tankKeys.length&&R()<0.7){
+    const akey=pick(tankKeys);
+    const family=genMultiplyFamily(akey);
+    fam=pick(family);
+  }else{
+    fam=genMultiply();
+  }
+  return{mode:'multiply',k:fam.k,c:fam.c,v:fam.v,result:fam.result,form:fam.form,akey:fam.key,col:pick(PAL)};
+}
+
+function fishLabel(f){
+  if(f.mode==='like')return term(f.c,f.key,f.rev);
+  if(f.mode==='combine')return exprHtml(f.parts,f.ops,f.v);
+  return mulHtml(f.k,f.c,f.v,f.form);
+}
+
+function fishEl(f,i,n){
+  const B=f.b.size,w=B*.56;
+  const e=document.createElement('div');
+  e.className='fish';
+  const P=[[[25,33]],[[8,16],[42,52]],[[8,8],[44,30],[10,56]]][n-1][i];
+  const fs=f.mode==='like'?Math.max(12,w*.23):Math.max(10,w*.18);
+  e.style.cssText=`left:${P[0]}%;top:${P[1]}%;width:${w}px;height:${w*.65}px;animation-delay:-${R()*2}s`;
+  e.innerHTML=fishSvg(f.col)+`<div class="t" style="font-size:${fs}px">${fishLabel(f)}</div>`;
+  e._f=f;f.el=e;
+  return e;
+}
+
+function fillBubble(si,instant){
+  const b={si,fish:[],ph:R()*6,drop:instant?0:-500,dead:false,size:S.B*S.slots[si].k};
+  const n=1+Math.floor(R()*3);
+  const e=document.createElement('div');
+  e.className='bubble';
+  e.style.width=e.style.height=b.size+'px';
+  for(let i=0;i<n;i++){
+    const f=newFish();f.b=b;b.fish.push(f);
+    e.appendChild(fishEl(f,i,n));
+  }
+  b.el=e;$('field').appendChild(e);
+  S.bubbles[si]=b;
+  if(!instant)sDrop();
+}
+
+function popBubble(b){
+  b.dead=true;
+  b.el.classList.add('burst');
+  sPop();
+  setTimeout(()=>b.el.remove(),400);
+  setTimeout(()=>{if(S.run)fillBubble(b.si)},650);
+}
+
+function hud(){
+  $('hearts').textContent='❤'.repeat(Math.max(0,S.hearts))+'🖤'.repeat(Math.max(0,5-S.hearts));
+  $('score').textContent=fa(S.score);
+  $('progf').style.width=S.done/S.goal*100+'%';
+  $('lv').textContent=modeLabel()+' · سطح '+fa(S.level)+' · '+fa(S.done)+'/'+fa(S.goal);
+  $('cmb').textContent=S.combo>1?'🔥 کمبو ×'+fa(S.combo):'';
+  $('hb').textContent='💡 '+fa(S.hints);
+}
+
+function matchesTank(f,t){
+  if(S.mode==='like')return t.key&&f.key&&t.key.join()===f.key.join();
+  return t.akey&&f.akey&&t.akey===f.akey;
+}
+
+function fl(txt,x,y,col){
+  const e=document.createElement('div');
+  e.className='fl';e.textContent=txt;
+  e.style.cssText=`left:${x}px;top:${y}px;color:${col}`;
+  $('app').appendChild(e);
+  setTimeout(()=>e.remove(),900);
+}
+
+function lose(t,msg){
+  S.hearts--;S.combo=0;S.mistakes++;
+  sBad();hud();
+  if(t)fl(msg,Math.max(10,t.x),150,'#ff6b6b');
+  // فلش قرمز کوتاه روی صفحه
+  const app=$('app');
+  app.style.boxShadow='inset 0 0 40px rgba(255,40,40,.35)';
+  setTimeout(()=>{app.style.boxShadow=''},280);
+  if(S.hearts<=0)end(false);
+}
+
+$('field').onclick=ev=>{
+  if(!S.run||S.paused)return;
+  const e=ev.target.closest('.fish');
+  if(!e){
+    const bb=ev.target.closest('.bubble');
+    if(bb&&!bb.classList.contains('burst')){
+      bb.classList.remove('wob');void bb.offsetWidth;bb.classList.add('wob');
+      tone(420+R()*300,.12,'sine',.08,700);
+    }
+    return;
+  }
+  if(e._f.b.dead)return;
+  if(S.sel)S.sel.el.classList.remove('sel');
+  S.sel=S.sel===e._f?null:e._f;
+  document.querySelectorAll('.bubble').forEach(x=>x.style.zIndex='');
+  if(S.sel){
+    S.sel.el.classList.add('sel');
+    S.sel.b.el.style.zIndex=5;
+    S.sel.b.el.classList.remove('wob');void S.sel.b.el.offsetWidth;S.sel.b.el.classList.add('wob');
+  }
+  tone(900,.06);
+};
+
+$('shelf').onclick=ev=>{
+  if(!S.run||S.paused||!S.sel)return;
+  const e=ev.target.closest('.tank');
+  if(!e)return;
+  const t=e._t,f=S.sel,b=f.b;
+  if(t.n>=S.need||!matchesTank(f,t)){
+    e.classList.remove('bad');void e.offsetWidth;e.classList.add('bad');
+    lose(t,S.mode==='like'?'متشابه نیست!':'پاسخ درست نیست!');
+    return;
+  }
+  S.sel=null;
+  e.classList.remove('ok-flash');void e.offsetWidth;e.classList.add('ok-flash');
+  f.el.remove();
+  b.fish.splice(b.fish.indexOf(f),1);
+  t.n++;S.combo++;
+  const pts=10*Math.min(S.combo,6);
+  S.score+=pts;sOk();
+  const m=document.createElement('div');m.className='mini';
+  const pos=S.need===3?[[10,50],[46,52],[28,32]]:[[18,48],[48,48]];
+  const p=pos[t.n-1];
+  m.style.cssText=`left:${p[0]}px;top:${p[1]}px`;
+  m.innerHTML=fishSvg(f.col);
+  e.querySelector('.inside').appendChild(m);
+  e.querySelector('b').textContent=fa(t.n)+'/'+fa(S.need);
+  fl('+'+fa(pts),t.x+30,140,'#ffd166');
+  // ذرات طلایی کوچک
+  for(let i=0;i<5;i++){
+    const sp=document.createElement('div');sp.className='fl';
+    sp.textContent=['✨','⭐','✦'][i%3];
+    sp.style.cssText=`left:${t.x+20+R()*40}px;top:${120+R()*30}px;font-size:${12+R()*10}px;color:#ffd166`;
+    $('app').appendChild(sp);
+    setTimeout(()=>sp.remove(),900);
+  }
+  if(b.fish.length==0)popBubble(b);
+  if(t.n>=S.need){
+    S.score+=100;S.done++;
+    updateSpeed();
+    if(S.mode==='like')S.lastFilled=t.key;
+    fl('+۱۰۰ 🎉',t.x+10,110,'#7CFC9A');
+    sWin();
+    t.el.classList.add('done');
+    S.tanks.splice(S.tanks.indexOf(t),1);
+    setTimeout(()=>t.el.remove(),450);
+    if(S.done>=S.goal)end(true);
+  }
+  hud();
+};
+
+$('hb').onclick=()=>{
+  if(!S.run||S.hints<1)return;
+  for(const t of S.tanks){
+    if(t.n>=S.need||t.x<0||t.x>S.W-TW)continue;
+    const f=S.bubbles.flatMap(b=>b&&!b.dead?b.fish:[]).find(f=>matchesTank(f,t));
+    if(f){
+      S.hints--;
+      t.el.classList.add('hint');f.el.classList.add('hint');
+      setTimeout(()=>{t.el.classList.remove('hint');f.el.classList.remove('hint')},2200);
+      hud();return;
+    }
+  }
+};
+
+$('sb').onclick=()=>{
+  sound=!sound;
+  $('sb').textContent=sound?'🔊':'🔇';
+  if(sound&&S.run)startMusic();
+  else stopMusic();
+};
+
+$('pb').onclick=()=>{
+  if(!S.run)return;
+  S.paused=!S.paused;
+  $('pb').textContent=S.paused?'▶':'⏸';
+  if(S.paused)stopMusic();
+  else if(sound)startMusic();
+};
+
+/* سرعت: چند ثانیه اول آرام، بعد به‌تدریج تا سرعت عادی */
+function updateSpeed(){
+  const warm=5;      // ثانیه‌های آرام اولیه
+  const rampSec=18;  // مدت افزایش تدریجی بعد از warm
+  if(S.t<=warm){
+    S.spd=S.spdBase;
+  }else{
+    const byTime=Math.min(1,(S.t-warm)/rampSec);
+    const byProg=Math.min(1,S.done/Math.max(1,S.goal));
+    // بیشتر بر اساس زمان، کمی هم با پیشرفت
+    const t=Math.min(1, byTime*0.75 + byProg*0.25);
+    S.spd=S.spdBase+(S.spdMax-S.spdBase)*t;
+  }
+}
+
+function ensure(){
+  if(S.mode!=='like'){
+    // برای combine/multiply تضمین وجود حداقل یک ماهی با پاسخ تنگ
+    S.tanks.forEach(t=>{
+      if(t.x<0||t.x>S.W||t.n>=S.need)return;
+      const all=S.bubbles.flatMap(b=>b&&!b.dead?b.fish:[]);
+      const have=all.filter(f=>matchesTank(f,t)).length;
+      if(have<S.need-t.n){
+        const o=all.find(f=>!S.tanks.some(x=>x.n<S.need&&matchesTank(f,x)));
+        if(o&&S.mode==='combine'){
+          const family=genCombineFamily(S.diff,t.akey);
+          const fam=pick(family);
+          Object.assign(o,{parts:fam.parts,ops:fam.ops,v:fam.v,result:fam.result,akey:fam.key});
+          o.el.querySelector('.t').innerHTML=fishLabel(o);
+        }else if(o&&S.mode==='multiply'){
+          const family=genMultiplyFamily(t.akey);
+          const fam=pick(family);
+          Object.assign(o,{k:fam.k,c:fam.c,v:fam.v,result:fam.result,form:fam.form,akey:fam.key});
+          o.el.querySelector('.t').innerHTML=fishLabel(o);
+        }
+      }
+    });
+    return;
+  }
+  S.tanks.forEach(t=>{
+    if(t.x<0||t.x>S.W||t.n>=S.need)return;
+    const k=t.key.join();
+    const all=S.bubbles.flatMap(b=>b&&!b.dead?b.fish:[]);
+    const have=all.filter(f=>f.key&&f.key.join()==k).length;
+    if(have<S.need-t.n){
+      const o=all.find(f=>f.key&&!S.tanks.some(x=>x.key&&x.key.join()==f.key.join()));
+      if(o){
+        o.key=t.key;
+        o.el.querySelector('.t').innerHTML=term(o.c,o.key,o.rev);
+      }
+    }
+  });
+}
+
+function nextStage(){
+  S.hearts=Math.min(5,S.hearts+1);
+  if(S.mode==='combine'&&S.diff===1&&S.level>=2){S.diff=2;S.level=1;}
+  else S.level++;
+  startLevel();
+}
+
+function end(win){
+  S.run=false;
+  if(S.sel){try{S.sel.el&&S.sel.el.classList.remove('sel')}catch(e){}S.sel=null}
+  stopMusic();
+  if(S.score>best){
+    best=S.score;
+    try{localStorage.setItem('lt_best',best)}catch(e){}
+  }
+  const st=S.mistakes==0?3:S.mistakes<=2?2:1;
+  const o=$('ov');
+  // حذف کلاس‌های انیمیشن که ممکن است صفحه را مخفی کرده باشند
+  o.classList.remove('menu-bg','ov-out','ov-in');
+  o.style.opacity='1';
+  o.style.display='flex';
+  o.style.pointerEvents='auto';
+  if(win){
+    S.score+=S.hearts*50;hud();
+    let nextMsg='';
+    if(S.mode==='combine'&&S.diff===1&&S.level>=2)
+      nextMsg='<br><b style="color:#7CFC9A">سطح بعد: جمع و تفریق (متوسط) ✨</b>';
+    o.innerHTML=`<h1>${modeLabel()} · سطح ${fa(S.level)} تمام شد! 🎉</h1>
+      <div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>
+      <p>امتیاز: ${fa(S.score)}<br>جایزه جان‌های باقی‌مانده: +${fa(S.hearts*50)}${nextMsg}</p>
+      <button class="btn" onclick="nextStage()">سطح بعد ◀</button>
+      <button class="btn" style="margin-top:6px;background:linear-gradient(#7ec8ff,#3a8fd4);color:#04305a;box-shadow:0 4px 0 #1a5a90" onclick="showMenu()">منوی اصلی</button>`;
+  }else{
+    o.innerHTML=`<h1>بازی تمام شد 🐟</h1>
+      <p>امتیاز: ${fa(S.score)}<br>بهترین امتیاز: ${fa(best)}<br>اشکال ندارد، دوباره امتحان کن!</p>
+      <button class="btn" onclick="newGame()">بازی دوباره</button>
+      <button class="btn" style="margin-top:6px;background:linear-gradient(#7ec8ff,#3a8fd4);color:#04305a;box-shadow:0 4px 0 #1a5a90" onclick="showMenu()">منوی اصلی</button>`;
+  }
+}
+
+let last=0;
+function loop(ts){
+  const dt=Math.min(.05,(ts-last)/1000||0);
+  last=ts;
+  if(S.run&&!S.paused){
+    S.t+=dt;
+    updateSpeed();
+    S.tanks.slice().forEach(t=>{
+      t.x-=S.spd*dt;
+      t.el.style.transform='translateX('+t.x+'px)';
+      if(t.x<-TW){
+        S.tanks.splice(S.tanks.indexOf(t),1);
+        t.el.remove();
+        if(t.n<S.need)lose(t,'تنگ از دست رفت!');
+      }
+    });
+    const lt=S.tanks.reduce((m,t)=>Math.max(m,t.x),-999);
+    if(S.run&&lt<S.W-GAP)spawnTank(Math.max(S.W,lt+GAP));
+    S.bubbles.forEach(b=>{
+      if(!b||b.dead)return;
+      b.drop*=Math.pow(.02,dt);
+      const s=S.slots[b.si],t=S.t+b.ph;
+      b.el.style.transform=`translate(${s.x+Math.sin(t*.8*s.f)*s.ax}px,${s.y+Math.cos(t*.6*s.f)*s.ay+b.drop}px)`;
+    });
+    if(Math.floor(S.t*.7)!==Math.floor((S.t-dt)*.7))ensure();
+  }
+  requestAnimationFrame(loop);
+}
+
+S.run=false;S.tanks=[];S.bubbles=[];S.mode='like';S.diff=1;S.need=3;
+showMenu();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
